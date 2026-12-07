@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Lead Hunter for Facebook Groups",
+  "version": "1.0.0",
+  "description": "Reads the group posts you scroll past, finds people looking to hire, and drafts a reply you can copy and paste.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Lead Hunter settings",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
+      "js": ["rules.js", "content.js"],
+      "css": ["panel.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

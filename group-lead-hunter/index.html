@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group Lead Hunter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, fast, a working console for daily client hunting
+   IDEA: a dispatch control panel — posts come in, get flagged hot/warm/cold
+   PICTURE: the tool itself: post checker with live red "hot" readouts
+   COLOUR and TYPE: steel panel, black, white, alarm red; Inter Tight + Inter
+   LAYOUT: header strip, tab bar, one working panel; stacks under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#e9edf0,#16191c);--panel:light-dark(#d5dbe0,#22272b);--card:light-dark(#fff,#1c2024);--ink:light-dark(#0d0f10,#f2f4f5);--mute:light-dark(#4d575f,#a3adb5);--line:light-dark(#b9c2c9,#353c42);--red:#e8251a;--redsoft:light-dark(#fde4e2,#3a1b19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);width:100%}
+label{font-size:14px;color:var(--mute);font-weight:500;display:block;margin-bottom:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--ink);color:var(--bg)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:18px}
+header h1{font-size:clamp(26px,4vw,36px)}
+header p{margin:4px 0 0;opacity:.75;font-size:15px}
+header button{background:transparent;color:var(--bg);border-color:rgba(128,128,128,.6)}
+.tabs{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.tabs .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:8px}
+.tabs button{flex:none;background:transparent;border-color:transparent}
+.tabs button[aria-selected=true]{background:var(--card);border-color:var(--line)}
+.tabs .n{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--red);color:#fff;font-size:13px;line-height:22px;text-align:center}
+#settings{display:none;background:var(--panel);border-bottom:1px solid var(--line)}
+#settings.on{display:block}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding-block:16px}
+</style>
+<header><div class="wrap">
+  <div><h1>Group Lead Hunter</h1><p>Find client posts in Facebook groups, score them, reply fast, track every lead.</p></div>
+  <button id="setBtn" aria-expanded="false">Your details</button>
+</div></header>
+<section id="settings"><div class="wrap grid4">
+  <div><label for="sAgency">Company name</label><input id="sAgency" value="Support Edge Solutions"></div>
+  <div><label for="sWeb">Website</label><input id="sWeb" value="supportedgesolutions.com"></div>
+  <div><label for="sName">Your name</label><input id="sName" placeholder="e.g. Ali"></div>
+  <div><label for="sEmail">Email</label><input id="sEmail" type="email" placeholder="you@company.com"></div>
+  <div><label for="sPhone">Phone number</label><input id="sPhone" type="tel" placeholder="+44 ..."></div>
+  <div><label for="sWa">WhatsApp (optional)</label><input id="sWa" placeholder="+44 ..."></div>
+</div></section>
+<nav class="tabs"><div class="wrap" role="tablist">
+  <button role="tab" data-t="check" aria-selected="true">1. Check posts</button>
+  <button role="tab" data-t="find" aria-selected="false">2. Find posts &amp; groups</button>
+  <button role="tab" data-t="leads" aria-selected="false">3. My leads<span class="n" id="leadN">0</span></button>
+</div></nav>
+
+<style>
+main{padding-block:24px 48px}
+.panel{display:none}.panel.on{display:block}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.box h2{font-size:22px;margin-bottom:6px}
+.hint{font-size:14px;color:var(--mute);margin:0 0 12px}
+#posts{min-height:300px;resize:vertical;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pill{font-size:14px;font-weight:600;padding:4px 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.pill.hot{background:var(--red);color:#fff;border-color:var(--red)}
+.pill.warm{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.res{border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;background:var(--card);padding:16px;margin-bottom:14px}
+.res.hot{border-left-color:var(--red)}.res.warm{border-left-color:var(--ink)}
+.res .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.res .score{font-family:"Inter Tight";font-size:26px;font-weight:700}
+.res.hot .score{color:var(--red)}
+.res blockquote{margin:10px 0;padding:8px 12px;background:var(--bg);border-radius:8px;font-size:15px;max-height:120px;overflow:auto;white-space:pre-wrap}
+.sig{font-size:14px;color:var(--mute)}
+.warn{background:var(--redsoft);border-radius:8px;padding:8px 12px;font-size:14px;margin:8px 0}
+.drafts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+@media(max-width:600px){.drafts{grid-template-columns:minmax(0,1fr)}}
+.drafts textarea{min-height:150px;font-size:14px;line-height:1.45}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.small{min-height:40px;font-size:14px;padding:0 12px}
+.empty{padding:28px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:12px}
+.ai,.allai{display:none}.has-ai .ai,.has-ai .allai{display:inline-flex;align-items:center}
+.ai,.allai{background:var(--red);color:#fff;border-color:var(--red)}
+.ct{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--redsoft);border-radius:8px;padding:6px 6px 6px 12px;margin-top:8px;font-size:15px;overflow-wrap:anywhere}
+.need{font-size:15px;margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--red);background:var(--bg);border-radius:0 8px 8px 0}
+.need:empty{display:none}
+.ais{font-size:14px;color:var(--mute);align-self:center}
+a.go{display:none;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600}
+a.go.on{display:inline-flex}
+</style>
+<main class="wrap">
+
+<section class="panel on" id="p-check">
+  <div class="two">
+    <div class="box">
+      <h2>Paste group posts</h2>
+      <p class="hint">Copy posts from Facebook groups and paste them here. Put <b>---</b> on its own line between posts. The sample below is made up, just to show how it works.</p>
+      <textarea id="posts" aria-label="Posts to check"></textarea>
+      <div class="row"><button class="pri" id="runBtn">Check posts</button><button id="clrBtn">Clear</button></div>
+    </div>
+    <div>
+      <div class="sum" id="sum"></div>
+      <div id="results"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;padding:0 14px;min-height:44px;border:1px solid var(--line);border-radius:22px;background:var(--card);cursor:pointer;font-size:15px;color:var(--ink);margin:0}
+.chip input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--red)}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:18px}
+.links h3{font-size:18px;margin-bottom:4px}
+.links ul{list-style:none;margin:8px 0 0;padding:0}
+.links li{border-top:1px solid var(--line)}
+.links a{display:block;padding:10px 0;color:var(--ink);text-decoration:none;font-size:15px}
+.links a:hover{color:var(--red)}
+.links a span{color:var(--mute);font-size:13px;display:block}
+.tips{margin:18px 0 0;padding-left:20px;font-size:15px}
+.tips li{margin-bottom:6px}
+</style>
+<section class="panel" id="p-find">
+  <div class="box">
+    <h2>What clients do you want?</h2>
+    <p class="hint">Pick services and a market. The tool builds ready search links. Open them, then copy good posts into tab 1.</p>
+    <div class="chips" id="svcChips"></div>
+    <div class="row" style="max-width:420px">
+      <div style="flex:1"><label for="region">Market</label>
+        <select id="region"><option value="uk">UK</option><option value="usa">USA</option><option value="">Worldwide</option></select></div>
+    </div>
+  </div>
+  <div class="links" id="links"></div>
+  <div class="box" style="margin-top:18px">
+    <h2>Rules to stay safe</h2>
+    <ul class="tips">
+      <li>Read each group's rules first. Many ban selling in comments, so reply only where the poster asked for help.</li>
+      <li>Use your real profile with a clear photo and your company in "Works at". Clients check it before replying.</li>
+      <li>Keep it to a few personal messages a day. Copy-paste spam gets accounts limited.</li>
+      <li>Reply within the first hour. Fresh posts get most of the replies.</li>
+      <li>Google links are set to the past week, so you only see new posts.</li>
+    </ul>
+  </div>
+</section>
+
+<style>
+.bar{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:16px}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr)}}
+.lead{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.lead.due{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.lead .top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:baseline}
+.lead h3{font-size:19px}
+.lead a{color:var(--ink);font-size:14px;overflow-wrap:anywhere}
+.lead .meta{font-size:14px;color:var(--mute)}
+.lead .f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr) auto;gap:8px;margin-top:10px;align-items:end}
+@media(max-width:700px){.lead .f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#csvOut{min-height:120px;font-size:13px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;display:none;gap:12px;align-items:center;z-index:9;font-size:15px}
+#toast button{min-height:34px;background:transparent;color:var(--bg);border-color:rgba(128,128,128,.6)}
+</style>
+<section class="panel" id="p-leads">
+  <div class="stats" id="stats"></div>
+  <div class="bar">
+    <div><label for="q">Search leads</label><input id="q" placeholder="Name, group, note..."></div>
+    <div><label for="fStatus">Status</label><select id="fStatus"><option value="">All</option></select></div>
+    <button id="csvBtn">Copy as CSV</button>
+  </div>
+  <div id="leadList"></div>
+  <textarea id="csvOut" hidden aria-label="CSV export"></textarea>
+</section>
+</main>
+<div id="toast" role="status"><span id="toastMsg"></span><button id="undoBtn" hidden>Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+const SVC=[
+ {id:'ebay',label:'eBay account management',kw:['ebay','ebay store','ebay listings','ebay account'],q:['looking for ebay va','need ebay account manager','ebay listing help'],g:['ebay sellers','ebay business'],pitch:'manage eBay stores end to end: listings, orders, buyer messages and account health'},
+ {id:'amazon',label:'Amazon account management',kw:['amazon','fba','fbm','seller central','amazon ppc'],q:['looking for amazon va','need amazon fba manager','amazon seller central help'],g:['amazon fba sellers','amazon sellers'],pitch:'run Amazon Seller Central accounts: listings, PPC, inventory and case handling'},
+ {id:'stores',label:'Etsy / Shopify / TikTok Shop',kw:['etsy','shopify','tiktok shop','walmart','woocommerce','online store'],q:['need shopify store manager','looking for etsy va','tiktok shop manager needed'],g:['shopify store owners','etsy sellers','tiktok shop sellers'],pitch:'manage Etsy, Shopify and TikTok Shop stores, from product uploads to order handling'},
+ {id:'va',label:'Virtual assistant',kw:['virtual assistant','va','admin','assistant','data entry','product listing','inbox','email management'],q:['looking for virtual assistant','need a va','hiring virtual assistant'],g:['small business owners','entrepreneurs'],pitch:'provide trained virtual assistants for admin, data entry, product listing and inbox management'},
+ {id:'support',label:'Customer support / call centre',kw:['customer service','customer support','call centre','call center','live chat','answer calls','answering calls','receptionist','telesales','outbound','inbound','lead generation','appointment setting'],q:['looking for call answering service','need customer support team','outsource customer service'],g:['small business owners','business networking'],pitch:'provide customer support in your business hours: calls, live chat, email and outbound campaigns'},
+ {id:'mkt',label:'Digital marketing',kw:['social media','marketing','facebook ads','meta ads','google ads','seo','instagram','content creator','social media manager'],q:['looking for social media manager','need facebook ads expert','need seo help'],g:['small business owners','local business'],pitch:'handle social media, paid ads and SEO with a dedicated team'},
+ {id:'dev',label:'Website / app development',kw:['website','web developer','web designer','developer','wordpress','landing page','app developer'],q:['looking for web developer','need a website built','need wordpress developer'],g:['small business owners','startups'],pitch:'build and maintain websites, online stores and web apps'}
+];
+const INTENT=['looking for','need someone','need a','need an','need help','needed','hiring','iso','in search of','recommend','recommendations','can anyone','anyone know','does anyone','who can','seeking','want someone','require','urgent','asap','budget','quote','quotes','dm me','pm me','inbox me','comment below','outsource','struggling with'];
+const MARKET=['uk','£','london','manchester','birmingham','usa','us based','$','united kingdom'];
+const NEG=["i am a va","i'm a va","im a va","offering","available for work","available for hire","hire me","my services","we provide","we offer","i can help you","open for projects","looking for work","looking for a job","looking for clients","dm for services","years of experience as"];
+const STATUS=['New','Messaged','Replied','Call booked','Client','Lost'];
+const reRx=w=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\£$]/g,'\\$&')+'($|[^a-z0-9])','i');
+const hits=(t,list)=>list.filter(w=>reRx(w).test(t));
+
+const SAMPLE=`Hi all, I sell on eBay UK (around 400 listings) and I'm drowning in messages and returns. Looking for a reliable eBay VA who can manage listings and customer messages. Budget is flexible, DM me.
+---
+Can anyone recommend a call answering service for a small plumbing company in Manchester? Missing too many calls while on jobs. Email me at dave.plumbing@example.co.uk
+---
+Experienced Amazon VA here! 5 years of experience as account manager. I offer PPC, listings and reinstatements. Hire me, DM for services.
+---
+Does anyone know a good Shopify developer? Need my store redesigned before January sales. UK based please, need quotes.
+---
+Great group, glad to be here. Anyone selling on Vinted?`;
+
+let set=store.get('glh-set',{}), leads=store.get('glh-leads',[]), last=[], undo=null;
+['sAgency','sWeb','sName','sEmail','sPhone','sWa'].forEach(id=>{if(set[id]!=null)$('#'+id).value=set[id];$('#'+id).addEventListener('input',()=>{set[id]=$('#'+id).value;store.set('glh-set',set);refreshDrafts()})});
+const S=id=>$('#'+id).value.trim();
+
+/* tabs */
+const show=t=>{document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));try{history.replaceState(null,'','#'+t)}catch(e){location.hash=t}};
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.t)));
+$('#setBtn').addEventListener('click',()=>{const on=$('#settings').classList.toggle('on');$('#setBtn').setAttribute('aria-expanded',on)});
+
+/* toast */
+let tt;const toast=(m,u)=>{$('#toastMsg').textContent=m;$('#undoBtn').hidden=!u;undo=u||null;$('#toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('#toast').style.display='none',4500)};
+$('#undoBtn').addEventListener('click',()=>{if(undo)undo();$('#toast').style.display='none'});
+const copy=txt=>{const ok=()=>toast('Copied');try{navigator.clipboard.writeText(txt).then(ok,fb)}catch(e){fb()}function fb(){const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){toast('Select the text and copy it')}t.remove()}};
+
+/* scoring */
+const contacts=t=>{const em=t.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[];const ph=(t.match(/(?:\+|00)?\d[\d\s\-().]{7,}\d/g)||[]).map(x=>x.trim()).filter(x=>{const n=x.replace(/\D/g,'').length;return n>=10&&n<=15});return [...new Set(em.concat(ph))]};
+function analyse(text){
+  const t=text.toLowerCase(), it=hits(t,INTENT), mk=hits(t,MARKET), ng=hits(t,NEG);
+  let best=null,bh=[];
+  SVC.forEach(s=>{const h=hits(t,s.kw);if(h.length>bh.length){best=s;bh=h}});
+  let sc=Math.min(it.length,3)*2+Math.min(bh.length,2)*2+(mk.length?1:0)+(/\?/.test(t)?1:0)-ng.length*4;
+  sc=Math.max(0,Math.min(10,sc));
+  const lvl=ng.length?'cold':(sc>=6&&best?'hot':sc>=3?'warm':'cold');
+  return {text,sc,lvl,svc:best,it,bh,mk,ng,ct:contacts(text)};
+}
+function drafts(r,name,group){
+  const first=(name||'').split(' ')[0]||'there', ag=S('sAgency')||'our team', s=r.svc;
+  const pitch=s?s.pitch:'help businesses like yours with day-to-day work';
+  const need=s?s.label.toLowerCase():'the help you need';
+  const comment=`Hi ${first}, this is exactly what we do at ${ag}. We ${pitch}. Happy to share how we'd handle it, I'll drop you a message.`;
+  const sig=[S('sName'),ag+(S('sWeb')?' · '+S('sWeb'):''),S('sPhone')?'Phone: '+S('sPhone'):'',S('sWa')?'WhatsApp: '+S('sWa'):'',S('sEmail')?'Email: '+S('sEmail'):''].filter(Boolean).join('\n');
+  const dm=`Hi ${first},\n\nI saw your post${group?' in '+group:' in the group'} about ${need}. At ${ag} we ${pitch}, mainly for UK and US businesses.\n\nIf it helps, I can send a short plan for your account and a cost estimate. No obligation.\n\nWould a quick 10-minute call this week work?\n\n${sig}`;
+  return {comment,dm};
+}
+function run(){
+  const parts=$('#posts').value.split(/\n\s*-{3,}\s*\n/).map(x=>x.trim()).filter(x=>x.length>10);
+  last=parts.map(analyse).sort((a,b)=>b.sc-a.sc);
+  const c={hot:0,warm:0,cold:0};last.forEach(r=>c[r.lvl]++);
+  $('#sum').innerHTML=last.length?`<span class="pill hot">${c.hot} hot</span><span class="pill warm">${c.warm} warm</span><span class="pill">${c.cold} skip</span>${c.hot+c.warm?'<button class="small allai" id="allAi">Write all replies with Claude</button>':''}`:'';
+  $('#results').innerHTML=last.length?last.map((r,i)=>{
+    const sig=[r.svc?'Service: <b>'+esc(r.svc.label)+'</b>':'No clear service',r.it.length?'Asking: '+esc(r.it.join(', ')):'',r.mk.length?'Market: '+esc(r.mk.join(', ')):''].filter(Boolean).join(' · ');
+    const d=drafts(r,'','');
+    return `<article class="res ${r.lvl}" data-i="${i}">
+      <div class="top"><span class="pill ${r.lvl}">${r.lvl==='hot'?'Hot lead':r.lvl==='warm'?'Warm lead':'Skip'}</span><span class="score">${r.sc}/10</span></div>
+      <blockquote>${esc(r.text)}</blockquote>
+      <div class="sig">${sig}</div>
+      ${r.ct.length?`<div class="ct"><span>Contact in post: <b>${esc(r.ct.join(', '))}</b></span><button class="small cpyct">Copy</button></div>`:''}
+      ${r.ng.length?`<div class="warn">Looks like a freelancer selling services (${esc(r.ng.join(', '))}), not a client.</div>`:''}
+      ${r.lvl!=='cold'?`<div class="mini">
+        <div><label for="n${i}">Poster name</label><input id="n${i}" class="nm" placeholder="e.g. Sarah Jones"></div>
+        <div><label for="g${i}">Group</label><input id="g${i}" class="gp" placeholder="e.g. eBay Sellers UK"></div>
+        <div><label for="l${i}">Post link</label><input id="l${i}" class="lk" placeholder="Paste link"></div></div>
+      <div class="drafts">
+        <div><label for="c${i}">Public comment</label><textarea id="c${i}" class="cm">${esc(d.comment)}</textarea><button class="small cpy" data-f="cm">Copy comment</button></div>
+        <div><label for="d${i}">Direct message</label><textarea id="d${i}" class="dm">${esc(d.dm)}</textarea><button class="small cpy" data-f="dm">Copy message</button></div>
+      </div>
+      <p class="need"></p>
+      <div class="row"><button class="ai">Write unique reply with Claude</button><a class="go" href="#" target="_blank" rel="noopener">Copy comment &amp; open post</a><button class="pri add">Add to my leads</button><span class="ais" aria-live="polite"></span></div>`:''}
+    </article>`}).join(''):'<div class="empty">Paste at least one post to check.</div>';
+}
+function refreshDrafts(){document.querySelectorAll('.res').forEach(el=>{const r=last[el.dataset.i];if(!r||r.lvl==='cold'||r.ai)return;const d=drafts(r,el.querySelector('.nm').value.trim(),el.querySelector('.gp').value.trim());el.querySelector('.cm').value=d.comment;el.querySelector('.dm').value=d.dm})}
+/* Claude replies */
+let ai=null,busy=false;
+try{window.claude&&window.claude.use('sample').then(s=>{if(s){ai=s;document.body.classList.add('has-ai')}}).catch(()=>{})}catch(e){}
+function prompt(r,el){
+  const v=c=>el.querySelector(c).value.trim();
+  return `You write Facebook group replies for ${S('sAgency')||'Support Edge Solutions'}${S('sWeb')?' ('+S('sWeb')+')':''}, an outsourcing team serving UK and US businesses. Services: eBay, Amazon, Etsy, Shopify and TikTok Shop account management; virtual assistants; customer support and call centre; digital marketing; website development.
+
+Read this Facebook group post and work out exactly what the poster needs: the task, platform, volume, deadline, budget, location and anything else they mention.
+
+POST:
+"""${r.text}"""
+
+Poster name: ${v('.nm')||'unknown'}
+Group: ${v('.gp')||'unknown'}
+Sender name: ${S('sName')||'not given'}
+Phone: ${S('sPhone')||'not given'}
+WhatsApp: ${S('sWa')||'not given'}
+Email: ${S('sEmail')||'not given'}
+
+Write:
+1. "need": one short line summarising their requirement.
+2. "comment": a public comment of 2-3 sentences in British English. Warm, human and specific: mention one or two real details from their post. No hard sell, no links, no prices, no emojis, no hashtags. Use their first name if known. Vary the opening; never start with "Hi there" or "This is exactly what we do".
+3. "dm": a private message of 70-120 words. Reflect their needs back, say in 2-3 concrete steps how we would handle it, offer a short call or a small free trial task, then sign off with the sender name, company and website, plus phone, WhatsApp and email where given.
+Never invent facts: no client numbers, years in business, reviews, results or guarantees.
+If the poster is not looking to hire (for example a freelancer selling services), set "comment" and "dm" to "" and say why in "need".
+
+Return only JSON: {"need":"...","comment":"...","dm":"..."}`;
+}
+async function aiWrite(el){
+  const r=last[el.dataset.i];if(!ai||!r)return false;
+  const st=el.querySelector('.ais'),btn=el.querySelector('.ai');
+  btn.disabled=true;st.textContent='Claude is reading the post...';
+  try{
+    let out;
+    try{out=await ai.json(prompt(r,el),{cache:false})}catch(e){if(e&&e.code)throw e;const t=await ai(prompt(r,el),{cache:false});out=JSON.parse(t.text.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}
+    r.ai=out;
+    el.querySelector('.need').textContent=out.need?'Need: '+out.need:'';
+    if(out.comment)el.querySelector('.cm').value=out.comment;
+    if(out.dm)el.querySelector('.dm').value=out.dm;
+    st.textContent=out.comment?'Unique reply ready. Check it, then post.':'Claude thinks this is not a client.';
+    btn.textContent='Write again';
+    return true;
+  }catch(e){
+    st.textContent=e&&e.code==='rate_limited'?'Too many requests, wait a minute.':e&&e.code==='not_granted'?'Claude access was not allowed.':'Could not write the reply, try again.';
+    if(e&&e.code==='not_granted')document.body.classList.remove('has-ai');
+    return e&&e.code==='rate_limited'?'stop':false;
+  }finally{btn.disabled=false}
+}
+const goLink=el=>{const a=el.querySelector('.go'),u=el.querySelector('.lk').value.trim();const ok=/^https:\/\//i.test(u);a.classList.toggle('on',ok);a.href=ok?u:'#'};
+$('#sum').addEventListener('click',async e=>{
+  if(!e.target.matches('#allAi')||busy)return;busy=true;e.target.disabled=true;
+  const els=[...document.querySelectorAll('.res.hot,.res.warm')];
+  for(let k=0;k<els.length;k++){e.target.textContent=`Writing ${k+1} of ${els.length}...`;const res=await aiWrite(els[k]);if(res==='stop')break}
+  e.target.textContent='Write all replies with Claude';e.target.disabled=false;busy=false;
+});
+$('#results').addEventListener('input',e=>{if(e.target.matches('.nm,.gp'))refreshDrafts();if(e.target.matches('.lk'))goLink(e.target.closest('.res'))});
+$('#results').addEventListener('click',e=>{
+  const el=e.target.closest('.res');if(!el)return;const r=last[el.dataset.i];
+  if(e.target.matches('.ai')){aiWrite(el);return}
+  if(e.target.matches('.go')){copy(el.querySelector('.cm').value);return}
+  if(e.target.matches('.cpyct')){copy(r.ct.join(', '));return}
+  if(e.target.matches('.cpy'))copy(el.querySelector('.'+e.target.dataset.f).value);
+  if(e.target.matches('.add')){
+    leads.unshift({id:Date.now()+''+Math.random().toString(36).slice(2,6),name:el.querySelector('.nm').value.trim()||'Unnamed poster',group:el.querySelector('.gp').value.trim(),link:el.querySelector('.lk').value.trim(),service:r.svc?r.svc.label:'',score:r.sc,contact:r.ct.join(', '),text:r.text.slice(0,300),status:'New',note:'',follow:'',added:today()});
+    save();e.target.textContent='Added ✓';e.target.disabled=true;toast('Saved to My leads');
+  }
+});
+$('#runBtn').addEventListener('click',run);
+$('#clrBtn').addEventListener('click',()=>{$('#posts').value='';run();$('#posts').focus()});
+$('#posts').value=store.get('glh-draft',SAMPLE);
+$('#posts').addEventListener('input',()=>store.set('glh-draft',$('#posts').value));
+
+/* find */
+let picked=store.get('glh-svc',['ebay','amazon','va']);
+$('#svcChips').innerHTML=SVC.map(s=>`<label class="chip"><input type="checkbox" value="${s.id}" ${picked.includes(s.id)?'checked':''}>${esc(s.label)}</label>`).join('');
+$('#region').value=store.get('glh-reg','uk');
+function links(){
+  picked=[...document.querySelectorAll('#svcChips input:checked')].map(x=>x.value);store.set('glh-svc',picked);
+  const rg=$('#region').value;store.set('glh-reg',rg);const sfx=rg?' '+rg:'';
+  const sel=SVC.filter(s=>picked.includes(s.id));
+  if(!sel.length){$('#links').innerHTML='<div class="empty">Pick at least one service.</div>';return}
+  const li=(href,txt,sub)=>`<li><a href="${esc(href)}" target="_blank" rel="noopener">${esc(txt)}<span>${esc(sub)}</span></a></li>`;
+  const fbP=q=>'https://www.facebook.com/search/posts/?q='+encodeURIComponent(q);
+  const fbG=q=>'https://www.facebook.com/search/groups/?q='+encodeURIComponent(q);
+  const gg=q=>'https://www.google.com/search?tbs=qdr:w&q='+encodeURIComponent('site:facebook.com/groups '+q);
+  $('#links').innerHTML=sel.map(s=>`<div class="box"><h3>${esc(s.label)}</h3>
+    <ul>${s.q.map(q=>li(fbP(q+sfx),q+sfx,'Facebook post search')).join('')}
+    ${li(gg('"looking for" '+s.kw[0]+sfx),'"looking for" '+s.kw[0]+sfx,'Google, posts from the past week')}
+    ${li(gg('"recommend" '+s.kw[0]+sfx),'"recommend" '+s.kw[0]+sfx,'Google, posts from the past week')}
+    ${s.g.map(g=>li(fbG(g+sfx),g+sfx,'Groups to join')).join('')}</ul></div>`).join('');
+}
+$('#svcChips').addEventListener('change',links);$('#region').addEventListener('change',links);
+
+/* leads */
+$('#fStatus').innerHTML+=STATUS.map(s=>`<option>${s}</option>`).join('');
+function save(){store.set('glh-leads',leads);renderLeads()}
+function renderLeads(){
+  $('#leadN').textContent=leads.filter(l=>!['Client','Lost'].includes(l.status)).length;
+  const td=today(), q=$('#q').value.toLowerCase(), fs=$('#fStatus').value;
+  const due=leads.filter(l=>l.follow&&l.follow<=td&&!['Client','Lost'].includes(l.status)).length;
+  $('#stats').innerHTML=`<span class="pill">${leads.length} total</span>`+(due?`<span class="pill hot">${due} follow-up due</span>`:'')+STATUS.map(s=>{const n=leads.filter(l=>l.status===s).length;return n?`<span class="pill">${n} ${s}</span>`:''}).join('');
+  const list=leads.filter(l=>(!fs||l.status===fs)&&(!q||[l.name,l.group,l.note,l.service,l.text].join(' ').toLowerCase().includes(q)));
+  $('#leadList').innerHTML=list.length?list.map(l=>{const isDue=l.follow&&l.follow<=td&&!['Client','Lost'].includes(l.status);return `<article class="lead${isDue?' due':''}" data-id="${esc(l.id)}">
+    <div class="top"><h3>${esc(l.name)}</h3><span class="meta">${esc(l.service||'No service')} · score ${esc(l.score)} · added ${esc(l.added)}</span></div>
+    ${l.contact?`<div class="meta">Contact: <b>${esc(l.contact)}</b></div>`:''}
+    <div class="meta">${esc(l.group||'Group not set')}${isDue?' · <b style="color:var(--red)">Follow up today</b>':''}</div>
+    ${l.link&&/^https?:\/\//i.test(l.link)?`<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.link)}</a>`:''}
+    <div class="f">
+      <div><label>Status</label><select class="st">${STATUS.map(s=>`<option ${s===l.status?'selected':''}>${s}</option>`).join('')}</select></div>
+      <div><label>Follow up on</label><input type="date" class="fu" value="${esc(l.follow)}"></div>
+      <div><label>Notes</label><input class="nt" value="${esc(l.note)}" placeholder="What they said, price quoted..."></div>
+      <button class="small del">Remove</button>
+    </div></article>`}).join(''):`<div class="empty">${leads.length?'No leads match this filter.':'No leads yet. Check posts in tab 1 and press "Add to my leads".'}</div>`;
+}
+$('#leadList').addEventListener('change',e=>{const el=e.target.closest('.lead');if(!el)return;const l=leads.find(x=>x.id===el.dataset.id);if(!l)return;
+  if(e.target.matches('.st'))l.status=e.target.value;if(e.target.matches('.fu'))l.follow=e.target.value;if(e.target.matches('.nt'))l.note=e.target.value;save()});
+$('#leadList').addEventListener('click',e=>{if(!e.target.matches('.del'))return;const id=e.target.closest('.lead').dataset.id;const i=leads.findIndex(x=>x.id===id);const [gone]=leads.splice(i,1);save();toast('Lead removed',()=>{leads.splice(i,0,gone);save()})});
+$('#q').addEventListener('input',renderLeads);$('#fStatus').addEventListener('change',renderLeads);
+$('#csvBtn').addEventListener('click',()=>{const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const csv=['Name,Contact,Group,Link,Service,Score,Status,Follow up,Notes,Added,Post'].concat(leads.map(l=>[l.name,l.contact,l.group,l.link,l.service,l.score,l.status,l.follow,l.note,l.added,l.text].map(c).join(','))).join('\n');
+  $('#csvOut').hidden=false;$('#csvOut').value=csv;copy(csv)});
+
+run();links();renderLeads();
+const h=location.hash.slice(1);if(['check','find','leads'].includes(h))show(h);
+}
+</script>
+</body>
+</html>
