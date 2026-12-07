@@ -1,6 +1,6 @@
 // Reads the group posts already loaded on the page as you scroll. It never clicks, types or posts on Facebook.
 (function () {
-  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true };
+  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true, numInComment: true };
   let done = new Set();
   const found = new Map(); // key -> lead
   let panel, list, countEl, open = true;
@@ -50,17 +50,36 @@
     });
   }
 
+  // True when this text sits in a comment, reply, comment box or the author line, not the post body.
+  function notBody(d, a) {
+    for (let p = d; p && p !== a; p = p.parentElement) {
+      if (p.getAttribute('role') === 'article') return true;
+      if (p.tagName === 'UL' || p.tagName === 'LI' || p.tagName === 'FORM' || p.tagName === 'A' || /^H[1-6]$/.test(p.tagName)) return true;
+      if (p.isContentEditable || p.getAttribute('role') === 'textbox') return true;
+      const lab = p.getAttribute('aria-label') || '';
+      if (/comment|reply|replies/i.test(lab)) return true;
+    }
+    return false;
+  }
+
   function postText(a) {
-    const msg = a.querySelector('[data-ad-comet-preview="message"],[data-ad-preview="message"]');
-    if (msg) return msg.innerText.trim();
+    const msg = a.querySelector('[data-ad-rendering-role="story_message"],[data-ad-comet-preview="message"],[data-ad-preview="message"]');
+    const clean = t => t.replace(/…?\s*See more\s*$/i, '').trim();
+    if (msg) return clean(msg.innerText);
     const parts = [];
-    a.querySelectorAll('div[dir="auto"]').forEach(d => {
-      const art = d.closest('[role="article"]');
-      if (art && art !== a && art.parentElement && art.parentElement.closest('[role="article"]')) return; // skip comments
-      const t = d.innerText.trim();
+    a.querySelectorAll('div[dir="auto"], span[dir="auto"]').forEach(d => {
+      if (notBody(d, a)) return;
+      if (d.parentElement && d.parentElement.closest('[dir="auto"]') && a.contains(d.parentElement.closest('[dir="auto"]'))) return; // nested, already counted
+      const t = (d.innerText || '').trim();
       if (t && !parts.some(p => p.includes(t))) parts.push(t);
     });
-    return parts.join('\n').slice(0, 2000).trim();
+    return clean(parts.join('\n').slice(0, 2000));
+  }
+
+  function postAuthor(a, group) {
+    const ok = t => t && t.length < 60 && t !== group && !/^(see more|follow|join|like|reply|share)$/i.test(t);
+    const pick = list => list.map(x => (x.innerText || '').trim().split('\n')[0]).find(ok);
+    return pick([...a.querySelectorAll('a[href*="/user/"]')]) || pick([...a.querySelectorAll('h2 a, h3 a, h4 a, strong a, a strong')]) || '';
   }
 
   function scan() {
@@ -77,8 +96,7 @@
       const text = postText(a);
       if (text.length < 25) return;
       const link = [...a.querySelectorAll('a[href]')].map(x => x.href).find(h => /\/(posts|permalink)\/|story_fbid|multi_permalinks/.test(h)) || '';
-      const authorEl = a.querySelector('h2 a, h3 a, h4 a, strong a, a strong');
-      const author = authorEl ? authorEl.innerText.trim().split('\n')[0] : '';
+      const author = postAuthor(a, groupName());
       const key = link ? link.split('?')[0] : author + '|' + text.slice(0, 60);
       const prev = found.get(key);
       if (prev && prev.text.length >= text.length) { prev.node = a; return; }
