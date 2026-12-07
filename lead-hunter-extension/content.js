@@ -1,6 +1,6 @@
 // Reads the group posts already loaded on the page as you scroll. It never clicks, types or posts on Facebook.
 (function () {
-  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', wa: '', showWarm: true };
+  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true };
   let done = new Set();
   const found = new Map(); // key -> lead
   let panel, list, countEl, open = true;
@@ -105,6 +105,15 @@
       top.append(el('span', 'lh-pill', (l.r.lvl === 'hot' ? 'Hot ' : 'Warm ') + l.r.sc + '/10'), el('span', 'lh-who', l.author || 'Unknown poster'));
       const svc = el('div', 'lh-svc', l.r.svc ? l.r.svc.label : 'No clear service');
       const body = el('div', 'lh-text', l.text.length > 240 ? l.text.slice(0, 240) + '…' : l.text);
+      const ct = LH.contacts(l.text);
+      let ctRow = null;
+      if (ct.length) {
+        ctRow = el('div', 'lh-contact');
+        ctRow.append(el('span', null, 'Contact in post: ' + ct.join(', ')));
+        const cb = el('button', 'lh-btn lh-ghost', 'Copy');
+        cb.addEventListener('click', () => copy(ct.join(', '), cb));
+        ctRow.append(cb);
+      }
       const cm = el('textarea', 'lh-ta'); cm.value = d.comment; cm.rows = 4;
       const row = el('div', 'lh-row');
       const b1 = el('button', 'lh-btn', 'Copy comment');
@@ -119,7 +128,7 @@
       const b4 = el('button', 'lh-btn lh-ghost', 'Done');
       b4.addEventListener('click', () => { done.add(l.key); chrome.storage.local.set({ done: [...done].slice(-2000) }); render(); });
       row.append(b1, b2, b3, b4);
-      card.append(top, svc, body, cm, row);
+      card.append(top, svc, body); if (ctRow) card.append(ctRow); card.append(cm, row);
       list.append(card);
     });
   }

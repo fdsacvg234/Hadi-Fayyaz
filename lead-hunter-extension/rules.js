@@ -39,11 +39,18 @@ var LH = (function () {
     const extra = r.urgent ? ' We can start this week.' : r.budget ? ' We can work to your budget.' : '';
     const close = ["I'll send you a quick message with details.", "Messaging you now with how we'd handle it.", 'Sending you a short plan by DM.', "I'll drop you a message so we can talk it through."][(h >> 3) % 4];
     const comment = `${open} ${mid}${extra} ${close}`;
-    const sig = [set.name, ag + (set.web ? ' · ' + set.web : ''), set.wa ? 'WhatsApp: ' + set.wa : ''].filter(Boolean).join('\n');
+    const sig = [set.name, ag + (set.web ? ' · ' + set.web : ''), set.phone ? 'Phone: ' + set.phone : '', set.wa ? 'WhatsApp: ' + set.wa : '', set.email ? 'Email: ' + set.email : ''].filter(Boolean).join('\n');
     const dmOpen = [`I saw your post${group ? ' in ' + group : ''} about ${need}.`, `Just saw your post${group ? ' in ' + group : ''} asking about ${need}.`, `Following up on your post${group ? ' in ' + group : ''} about ${need}.`][h % 3];
     const dm = `Hi ${first},\n\n${dmOpen} At ${ag} we ${pitch}, mainly for UK and US businesses.${extra}\n\nIf it helps, I can send a short plan for your account and a cost estimate. No obligation.\n\nWould a quick 10-minute call this week work?\n\n${sig}`;
     return { comment, dm };
   }
 
-  return { analyse, drafts };
+  // Emails and phone numbers the poster wrote in the post.
+  function contacts(text) {
+    const em = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+    const ph = (text.match(/(?:\+|00)?\d[\d\s\-().]{7,}\d/g) || []).map(p => p.trim()).filter(p => { const n = p.replace(/\D/g, '').length; return n >= 10 && n <= 15; });
+    return [...new Set(em.concat(ph))];
+  }
+
+  return { analyse, drafts, contacts };
 })();

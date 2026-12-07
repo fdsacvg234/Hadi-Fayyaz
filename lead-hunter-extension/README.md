@@ -10,13 +10,13 @@ It never clicks, types, comments or messages on Facebook for you. That keeps you
 2. In Chrome, open `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and choose the `lead-hunter-extension` folder.
-5. Pin the extension, click its icon and fill in your company name, website, name and WhatsApp. Click **Save**.
+5. Pin the extension, click its icon and fill in your company name, website, name, email, phone and WhatsApp. Click **Save**.
 
 ## Use
 
 1. Log in to Facebook as normal and open a group you have joined.
 2. Scroll the group feed. Client posts appear in the **Lead Hunter** panel on the right, marked Hot or Warm.
-3. For each lead: **Show post** jumps to it, **Copy comment** copies the reply, then paste it in the comment box and post. **Copy DM** copies a private message. **Done** hides the lead.
+3. For each lead: **Show post** jumps to it, **Copy comment** copies the reply, then paste it in the comment box and post. **Copy DM** copies a private message. If the poster wrote an email or phone number, it shows in red on the card with its own **Copy** button. **Done** hides the lead.
 4. For replies written fresh by Claude: click **Copy all for Claude**, paste into the Lead Hunter page on claude.ai, and press **Write all replies with Claude**.
 
 ## Notes

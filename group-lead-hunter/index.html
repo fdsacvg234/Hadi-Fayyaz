@@ -52,6 +52,8 @@ header button{background:transparent;color:var(--bg);border-color:rgba(128,128,1
   <div><label for="sAgency">Company name</label><input id="sAgency" value="Support Edge Solutions"></div>
   <div><label for="sWeb">Website</label><input id="sWeb" value="supportedgesolutions.com"></div>
   <div><label for="sName">Your name</label><input id="sName" placeholder="e.g. Ali"></div>
+  <div><label for="sEmail">Email</label><input id="sEmail" type="email" placeholder="you@company.com"></div>
+  <div><label for="sPhone">Phone number</label><input id="sPhone" type="tel" placeholder="+44 ..."></div>
   <div><label for="sWa">WhatsApp (optional)</label><input id="sWa" placeholder="+44 ..."></div>
 </div></section>
 <nav class="tabs"><div class="wrap" role="tablist">
@@ -90,6 +92,7 @@ main{padding-block:24px 48px}
 .empty{padding:28px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:12px}
 .ai,.allai{display:none}.has-ai .ai,.has-ai .allai{display:inline-flex;align-items:center}
 .ai,.allai{background:var(--red);color:#fff;border-color:var(--red)}
+.ct{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--redsoft);border-radius:8px;padding:6px 6px 6px 12px;margin-top:8px;font-size:15px;overflow-wrap:anywhere}
 .need{font-size:15px;margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--red);background:var(--bg);border-radius:0 8px 8px 0}
 .need:empty{display:none}
 .ais{font-size:14px;color:var(--mute);align-self:center}
@@ -204,7 +207,7 @@ const hits=(t,list)=>list.filter(w=>reRx(w).test(t));
 
 const SAMPLE=`Hi all, I sell on eBay UK (around 400 listings) and I'm drowning in messages and returns. Looking for a reliable eBay VA who can manage listings and customer messages. Budget is flexible, DM me.
 ---
-Can anyone recommend a call answering service for a small plumbing company in Manchester? Missing too many calls while on jobs.
+Can anyone recommend a call answering service for a small plumbing company in Manchester? Missing too many calls while on jobs. Email me at dave.plumbing@example.co.uk
 ---
 Experienced Amazon VA here! 5 years of experience as account manager. I offer PPC, listings and reinstatements. Hire me, DM for services.
 ---
@@ -213,7 +216,7 @@ Does anyone know a good Shopify developer? Need my store redesigned before Janua
 Great group, glad to be here. Anyone selling on Vinted?`;
 
 let set=store.get('glh-set',{}), leads=store.get('glh-leads',[]), last=[], undo=null;
-['sAgency','sWeb','sName','sWa'].forEach(id=>{if(set[id]!=null)$('#'+id).value=set[id];$('#'+id).addEventListener('input',()=>{set[id]=$('#'+id).value;store.set('glh-set',set);refreshDrafts()})});
+['sAgency','sWeb','sName','sEmail','sPhone','sWa'].forEach(id=>{if(set[id]!=null)$('#'+id).value=set[id];$('#'+id).addEventListener('input',()=>{set[id]=$('#'+id).value;store.set('glh-set',set);refreshDrafts()})});
 const S=id=>$('#'+id).value.trim();
 
 /* tabs */
@@ -227,6 +230,7 @@ $('#undoBtn').addEventListener('click',()=>{if(undo)undo();$('#toast').style.dis
 const copy=txt=>{const ok=()=>toast('Copied');try{navigator.clipboard.writeText(txt).then(ok,fb)}catch(e){fb()}function fb(){const t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){toast('Select the text and copy it')}t.remove()}};
 
 /* scoring */
+const contacts=t=>{const em=t.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[];const ph=(t.match(/(?:\+|00)?\d[\d\s\-().]{7,}\d/g)||[]).map(x=>x.trim()).filter(x=>{const n=x.replace(/\D/g,'').length;return n>=10&&n<=15});return [...new Set(em.concat(ph))]};
 function analyse(text){
   const t=text.toLowerCase(), it=hits(t,INTENT), mk=hits(t,MARKET), ng=hits(t,NEG);
   let best=null,bh=[];
@@ -234,14 +238,14 @@ function analyse(text){
   let sc=Math.min(it.length,3)*2+Math.min(bh.length,2)*2+(mk.length?1:0)+(/\?/.test(t)?1:0)-ng.length*4;
   sc=Math.max(0,Math.min(10,sc));
   const lvl=ng.length?'cold':(sc>=6&&best?'hot':sc>=3?'warm':'cold');
-  return {text,sc,lvl,svc:best,it,bh,mk,ng};
+  return {text,sc,lvl,svc:best,it,bh,mk,ng,ct:contacts(text)};
 }
 function drafts(r,name,group){
   const first=(name||'').split(' ')[0]||'there', ag=S('sAgency')||'our team', s=r.svc;
   const pitch=s?s.pitch:'help businesses like yours with day-to-day work';
   const need=s?s.label.toLowerCase():'the help you need';
   const comment=`Hi ${first}, this is exactly what we do at ${ag}. We ${pitch}. Happy to share how we'd handle it, I'll drop you a message.`;
-  const sig=[S('sName'),ag+(S('sWeb')?' · '+S('sWeb'):''),S('sWa')?'WhatsApp: '+S('sWa'):''].filter(Boolean).join('\n');
+  const sig=[S('sName'),ag+(S('sWeb')?' · '+S('sWeb'):''),S('sPhone')?'Phone: '+S('sPhone'):'',S('sWa')?'WhatsApp: '+S('sWa'):'',S('sEmail')?'Email: '+S('sEmail'):''].filter(Boolean).join('\n');
   const dm=`Hi ${first},\n\nI saw your post${group?' in '+group:' in the group'} about ${need}. At ${ag} we ${pitch}, mainly for UK and US businesses.\n\nIf it helps, I can send a short plan for your account and a cost estimate. No obligation.\n\nWould a quick 10-minute call this week work?\n\n${sig}`;
   return {comment,dm};
 }
@@ -257,6 +261,7 @@ function run(){
       <div class="top"><span class="pill ${r.lvl}">${r.lvl==='hot'?'Hot lead':r.lvl==='warm'?'Warm lead':'Skip'}</span><span class="score">${r.sc}/10</span></div>
       <blockquote>${esc(r.text)}</blockquote>
       <div class="sig">${sig}</div>
+      ${r.ct.length?`<div class="ct"><span>Contact in post: <b>${esc(r.ct.join(', '))}</b></span><button class="small cpyct">Copy</button></div>`:''}
       ${r.ng.length?`<div class="warn">Looks like a freelancer selling services (${esc(r.ng.join(', '))}), not a client.</div>`:''}
       ${r.lvl!=='cold'?`<div class="mini">
         <div><label for="n${i}">Poster name</label><input id="n${i}" class="nm" placeholder="e.g. Sarah Jones"></div>
@@ -286,12 +291,14 @@ POST:
 Poster name: ${v('.nm')||'unknown'}
 Group: ${v('.gp')||'unknown'}
 Sender name: ${S('sName')||'not given'}
+Phone: ${S('sPhone')||'not given'}
 WhatsApp: ${S('sWa')||'not given'}
+Email: ${S('sEmail')||'not given'}
 
 Write:
 1. "need": one short line summarising their requirement.
 2. "comment": a public comment of 2-3 sentences in British English. Warm, human and specific: mention one or two real details from their post. No hard sell, no links, no prices, no emojis, no hashtags. Use their first name if known. Vary the opening; never start with "Hi there" or "This is exactly what we do".
-3. "dm": a private message of 70-120 words. Reflect their needs back, say in 2-3 concrete steps how we would handle it, offer a short call or a small free trial task, then sign off with the sender name, company and website, plus WhatsApp if given.
+3. "dm": a private message of 70-120 words. Reflect their needs back, say in 2-3 concrete steps how we would handle it, offer a short call or a small free trial task, then sign off with the sender name, company and website, plus phone, WhatsApp and email where given.
 Never invent facts: no client numbers, years in business, reviews, results or guarantees.
 If the poster is not looking to hire (for example a freelancer selling services), set "comment" and "dm" to "" and say why in "need".
 
@@ -329,9 +336,10 @@ $('#results').addEventListener('click',e=>{
   const el=e.target.closest('.res');if(!el)return;const r=last[el.dataset.i];
   if(e.target.matches('.ai')){aiWrite(el);return}
   if(e.target.matches('.go')){copy(el.querySelector('.cm').value);return}
+  if(e.target.matches('.cpyct')){copy(r.ct.join(', '));return}
   if(e.target.matches('.cpy'))copy(el.querySelector('.'+e.target.dataset.f).value);
   if(e.target.matches('.add')){
-    leads.unshift({id:Date.now()+''+Math.random().toString(36).slice(2,6),name:el.querySelector('.nm').value.trim()||'Unnamed poster',group:el.querySelector('.gp').value.trim(),link:el.querySelector('.lk').value.trim(),service:r.svc?r.svc.label:'',score:r.sc,text:r.text.slice(0,300),status:'New',note:'',follow:'',added:today()});
+    leads.unshift({id:Date.now()+''+Math.random().toString(36).slice(2,6),name:el.querySelector('.nm').value.trim()||'Unnamed poster',group:el.querySelector('.gp').value.trim(),link:el.querySelector('.lk').value.trim(),service:r.svc?r.svc.label:'',score:r.sc,contact:r.ct.join(', '),text:r.text.slice(0,300),status:'New',note:'',follow:'',added:today()});
     save();e.target.textContent='Added ✓';e.target.disabled=true;toast('Saved to My leads');
   }
 });
@@ -372,6 +380,7 @@ function renderLeads(){
   const list=leads.filter(l=>(!fs||l.status===fs)&&(!q||[l.name,l.group,l.note,l.service,l.text].join(' ').toLowerCase().includes(q)));
   $('#leadList').innerHTML=list.length?list.map(l=>{const isDue=l.follow&&l.follow<=td&&!['Client','Lost'].includes(l.status);return `<article class="lead${isDue?' due':''}" data-id="${esc(l.id)}">
     <div class="top"><h3>${esc(l.name)}</h3><span class="meta">${esc(l.service||'No service')} · score ${esc(l.score)} · added ${esc(l.added)}</span></div>
+    ${l.contact?`<div class="meta">Contact: <b>${esc(l.contact)}</b></div>`:''}
     <div class="meta">${esc(l.group||'Group not set')}${isDue?' · <b style="color:var(--red)">Follow up today</b>':''}</div>
     ${l.link&&/^https?:\/\//i.test(l.link)?`<a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.link)}</a>`:''}
     <div class="f">
@@ -386,7 +395,7 @@ $('#leadList').addEventListener('change',e=>{const el=e.target.closest('.lead');
 $('#leadList').addEventListener('click',e=>{if(!e.target.matches('.del'))return;const id=e.target.closest('.lead').dataset.id;const i=leads.findIndex(x=>x.id===id);const [gone]=leads.splice(i,1);save();toast('Lead removed',()=>{leads.splice(i,0,gone);save()})});
 $('#q').addEventListener('input',renderLeads);$('#fStatus').addEventListener('change',renderLeads);
 $('#csvBtn').addEventListener('click',()=>{const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const csv=['Name,Group,Link,Service,Score,Status,Follow up,Notes,Added,Post'].concat(leads.map(l=>[l.name,l.group,l.link,l.service,l.score,l.status,l.follow,l.note,l.added,l.text].map(c).join(','))).join('\n');
+  const csv=['Name,Contact,Group,Link,Service,Score,Status,Follow up,Notes,Added,Post'].concat(leads.map(l=>[l.name,l.contact,l.group,l.link,l.service,l.score,l.status,l.follow,l.note,l.added,l.text].map(c).join(','))).join('\n');
   $('#csvOut').hidden=false;$('#csvOut').value=csv;copy(csv)});
 
 run();links();renderLeads();
