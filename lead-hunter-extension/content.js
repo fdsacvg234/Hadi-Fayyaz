@@ -1,0 +1,131 @@
+// Reads the group posts already loaded on the page as you scroll. It never clicks, types or posts on Facebook.
+(function () {
+  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', wa: '', showWarm: true };
+  let done = new Set();
+  const found = new Map(); // key -> lead
+  let panel, list, countEl, open = true;
+
+  chrome.storage.sync.get(set, s => { set = s; render(); });
+  chrome.storage.local.get({ done: [] }, s => { done = new Set(s.done); render(); });
+  chrome.storage.onChanged.addListener(ch => {
+    for (const k in ch) if (k in set) set[k] = ch[k].newValue;
+    render();
+  });
+
+  const onGroup = () => location.pathname.startsWith('/groups/');
+  const groupName = () => document.title.replace(/^\(\d+\)\s*/, '').replace(/\s*\|\s*Facebook\s*$/i, '').trim();
+
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function build() {
+    panel = el('div'); panel.id = 'lh-panel';
+    const head = el('div', 'lh-head');
+    const title = el('strong', null, 'Lead Hunter');
+    countEl = el('span', 'lh-count', '0');
+    const tog = el('button', 'lh-btn lh-ghost', 'Hide');
+    tog.addEventListener('click', () => { open = !open; panel.classList.toggle('lh-min', !open); tog.textContent = open ? 'Hide' : 'Show'; });
+    head.append(title, countEl, tog);
+    const hint = el('p', 'lh-hint', 'Scroll the group. Client posts show up here. Click "See more" on long posts for a better reply.');
+    list = el('div', 'lh-list');
+    const foot = el('div', 'lh-foot');
+    const all = el('button', 'lh-btn', 'Copy all for Claude');
+    all.title = 'Paste into the Lead Hunter page on claude.ai and press "Write all replies with Claude"';
+    all.addEventListener('click', () => {
+      const txt = visible().map(l => l.text).join('\n---\n');
+      copy(txt, all, txt ? 'Copied ' + visible().length + ' posts' : 'Nothing to copy');
+    });
+    const clr = el('button', 'lh-btn lh-ghost', 'Clear done');
+    clr.addEventListener('click', () => { done.clear(); chrome.storage.local.set({ done: [] }); render(); });
+    foot.append(all, clr);
+    panel.append(head, hint, list, foot);
+    document.body.appendChild(panel);
+  }
+
+  function copy(txt, btn, msg) {
+    const old = btn.textContent;
+    const ok = () => { btn.textContent = msg || 'Copied'; setTimeout(() => (btn.textContent = old), 1500); };
+    navigator.clipboard.writeText(txt).then(ok, () => {
+      const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); ok(); } catch (e) {} t.remove();
+    });
+  }
+
+  function postText(a) {
+    const msg = a.querySelector('[data-ad-comet-preview="message"],[data-ad-preview="message"]');
+    if (msg) return msg.innerText.trim();
+    const parts = [];
+    a.querySelectorAll('div[dir="auto"]').forEach(d => {
+      const art = d.closest('[role="article"]');
+      if (art && art !== a && art.parentElement && art.parentElement.closest('[role="article"]')) return; // skip comments
+      const t = d.innerText.trim();
+      if (t && !parts.some(p => p.includes(t))) parts.push(t);
+    });
+    return parts.join('\n').slice(0, 2000).trim();
+  }
+
+  function scan() {
+    if (!onGroup()) { if (panel) panel.style.display = 'none'; return; }
+    if (!panel) build();
+    panel.style.display = '';
+    const posts = new Set();
+    document.querySelectorAll('[role="feed"] > div, [role="article"]').forEach(a => {
+      if (a.matches('[role="article"]') && a.parentElement && a.parentElement.closest('[role="article"]')) return;
+      posts.add(a);
+    });
+    let changed = false;
+    posts.forEach(a => {
+      const text = postText(a);
+      if (text.length < 25) return;
+      const link = [...a.querySelectorAll('a[href]')].map(x => x.href).find(h => /\/(posts|permalink)\/|story_fbid|multi_permalinks/.test(h)) || '';
+      const authorEl = a.querySelector('h2 a, h3 a, h4 a, strong a, a strong');
+      const author = authorEl ? authorEl.innerText.trim().split('\n')[0] : '';
+      const key = link ? link.split('?')[0] : author + '|' + text.slice(0, 60);
+      const prev = found.get(key);
+      if (prev && prev.text.length >= text.length) { prev.node = a; return; }
+      const r = LH.analyse(text);
+      if (r.lvl === 'cold') { found.delete(key); return; }
+      found.set(key, { key, text, link: link.split('&__cft__')[0], author, group: groupName(), r, node: a });
+      changed = true;
+    });
+    if (changed) render();
+  }
+
+  const visible = () => [...found.values()].filter(l => !done.has(l.key) && (l.r.lvl === 'hot' || set.showWarm)).sort((x, y) => y.r.sc - x.r.sc);
+
+  function render() {
+    if (!panel) return;
+    const items = visible();
+    countEl.textContent = items.filter(l => l.r.lvl === 'hot').length + ' hot · ' + items.filter(l => l.r.lvl === 'warm').length + ' warm';
+    list.textContent = '';
+    if (!items.length) { list.append(el('p', 'lh-empty', 'No client posts yet. Keep scrolling.')); return; }
+    items.forEach(l => {
+      const d = LH.drafts(l.r, l.text, l.author, l.group, set);
+      const card = el('div', 'lh-card lh-' + l.r.lvl);
+      const top = el('div', 'lh-top');
+      top.append(el('span', 'lh-pill', (l.r.lvl === 'hot' ? 'Hot ' : 'Warm ') + l.r.sc + '/10'), el('span', 'lh-who', l.author || 'Unknown poster'));
+      const svc = el('div', 'lh-svc', l.r.svc ? l.r.svc.label : 'No clear service');
+      const body = el('div', 'lh-text', l.text.length > 240 ? l.text.slice(0, 240) + '…' : l.text);
+      const cm = el('textarea', 'lh-ta'); cm.value = d.comment; cm.rows = 4;
+      const row = el('div', 'lh-row');
+      const b1 = el('button', 'lh-btn', 'Copy comment');
+      b1.addEventListener('click', () => copy(cm.value, b1));
+      const b2 = el('button', 'lh-btn lh-ghost', 'Copy DM');
+      b2.addEventListener('click', () => copy(d.dm, b2));
+      const b3 = el('button', 'lh-btn lh-ghost', 'Show post');
+      b3.addEventListener('click', () => {
+        if (l.node && l.node.isConnected) { l.node.scrollIntoView({ behavior: 'smooth', block: 'center' }); l.node.classList.add('lh-flash'); setTimeout(() => l.node.classList.remove('lh-flash'), 2000); }
+        else if (/^https:\/\//.test(l.link)) location.href = l.link;
+      });
+      const b4 = el('button', 'lh-btn lh-ghost', 'Done');
+      b4.addEventListener('click', () => { done.add(l.key); chrome.storage.local.set({ done: [...done].slice(-2000) }); render(); });
+      row.append(b1, b2, b3, b4);
+      card.append(top, svc, body, cm, row);
+      list.append(card);
+    });
+  }
+
+  let t;
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 1200); }).observe(document.body, { childList: true, subtree: true });
+  setInterval(scan, 4000); // also catches page changes inside Facebook
+  scan();
+})();

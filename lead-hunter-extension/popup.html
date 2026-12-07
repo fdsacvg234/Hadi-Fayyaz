@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lead Hunter settings</title>
+<style>
+body{width:300px;margin:0;padding:14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#0d0f10}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px;color:#4d575f;font-size:12px}
+label{display:block;font-size:12px;color:#4d575f;margin:8px 0 2px}
+input[type=text]{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #b9c2c9;border-radius:6px;font:inherit}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;color:#0d0f10;font-size:13px}
+button{margin-top:12px;width:100%;min-height:36px;border:0;border-radius:6px;background:#e8251a;color:#fff;font:600 14px system-ui;cursor:pointer}
+#ok{display:block;text-align:center;font-size:12px;margin-top:6px;color:#0d0f10}
+</style>
+</head>
+<body>
+<h1>Lead Hunter</h1>
+<p>Your details go into every reply. Open any Facebook group to start.</p>
+<label for="agency">Company name</label><input type="text" id="agency">
+<label for="web">Website</label><input type="text" id="web">
+<label for="name">Your name</label><input type="text" id="name">
+<label for="wa">WhatsApp (optional)</label><input type="text" id="wa">
+<label class="chk"><input type="checkbox" id="showWarm"> Show warm leads too</label>
+<button id="save">Save</button>
+<span id="ok" aria-live="polite"></span>
+<script src="popup.js"></script>
+</body>
+</html>
