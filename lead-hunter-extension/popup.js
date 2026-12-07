@@ -1,11 +1,18 @@
-const DEF = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true, numInComment: true };
+const TEXT = ['agency', 'web', 'name', 'email', 'phone', 'wa'];
+const CHECK = ['showWarm', 'numInComment', 'autoAi'];
+const DEF = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true, numInComment: true, autoAi: true, aiOn: false };
+const $ = id => document.getElementById(id);
 chrome.storage.sync.get(DEF, s => {
-  for (const k of ['agency', 'web', 'name', 'email', 'phone', 'wa']) document.getElementById(k).value = s[k];
-  document.getElementById('showWarm').checked = s.showWarm;
-  document.getElementById('numInComment').checked = s.numInComment;
+  TEXT.forEach(k => ($(k).value = s[k]));
+  CHECK.forEach(k => ($(k).checked = s[k]));
 });
-document.getElementById('save').addEventListener('click', () => {
-  const s = { showWarm: document.getElementById('showWarm').checked, numInComment: document.getElementById('numInComment').checked };
-  for (const k of ['agency', 'web', 'name', 'email', 'phone', 'wa']) s[k] = document.getElementById(k).value.trim();
-  chrome.storage.sync.set(s, () => { document.getElementById('ok').textContent = 'Saved'; });
+chrome.storage.local.get({ apiKey: '', model: 'claude-haiku-5-5' }, l => { $('apiKey').value = l.apiKey; $('model').value = l.model; });
+$('save').addEventListener('click', () => {
+  const key = $('apiKey').value.trim();
+  const s = { aiOn: !!key };
+  TEXT.forEach(k => (s[k] = $(k).value.trim()));
+  CHECK.forEach(k => (s[k] = $(k).checked));
+  chrome.storage.local.set({ apiKey: key, model: $('model').value }, () => {
+    chrome.storage.sync.set(s, () => { $('ok').textContent = key ? 'Saved. AI is on.' : 'Saved. AI is off (no API key).'; });
+  });
 });

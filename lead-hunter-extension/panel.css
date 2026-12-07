@@ -16,6 +16,10 @@
 #lh-panel .lh-svc{font-size:12px;color:#4d575f;margin-top:2px}
 #lh-panel .lh-text{font-size:13px;background:#f1f4f6;border-radius:6px;padding:6px 8px;margin:6px 0;white-space:pre-wrap;max-height:110px;overflow:auto}
 #lh-panel .lh-contact{display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;background:#fde4e2;border-radius:6px;padding:4px 8px;margin-bottom:6px;overflow-wrap:anywhere}
+#lh-panel .lh-ai{font-size:12px;color:#0d0f10;margin-top:4px;font-weight:600}
+#lh-panel .lh-ai:empty{display:none}
+#lh-panel .lh-warn{background:#fde4e2;border-radius:6px;padding:8px;font-size:12px;font-weight:600;margin:0 0 8px}
+#lh-panel .lh-btn.lh-red{background:#e8251a;border-color:#e8251a;color:#fff}
 #lh-panel .lh-ta{width:100%;font:13px/1.4 inherit;font-family:inherit;border:1px solid #b9c2c9;border-radius:6px;padding:6px 8px;resize:vertical;color:#0d0f10;background:#fff}
 #lh-panel .lh-row,#lh-panel .lh-foot{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 #lh-panel .lh-foot{padding:10px;margin:0;border-top:1px solid #e3e7ea}

@@ -1,16 +1,47 @@
 // Reads the group posts already loaded on the page as you scroll. It never clicks, types or posts on Facebook.
 (function () {
-  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true, numInComment: true };
+  let set = { agency: 'Support Edge Solutions', web: 'supportedgesolutions.com', name: '', email: '', phone: '', wa: '', showWarm: true, numInComment: true, aiOn: false, autoAi: true };
   let done = new Set();
   const found = new Map(); // key -> lead
   let panel, list, countEl, open = true;
 
   chrome.storage.sync.get(set, s => { set = s; render(); });
   chrome.storage.local.get({ done: [] }, s => { done = new Set(s.done); render(); });
-  chrome.storage.onChanged.addListener(ch => {
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'sync') return;
     for (const k in ch) if (k in set) set[k] = ch[k].newValue;
+    if (set.aiOn && set.autoAi) found.forEach(l => { if (!l.ai) queue(l); });
     render();
   });
+
+  /* Claude AI: one post at a time */
+  const q = [];
+  let running = false, aiStopped = '';
+  const withNum = c => { const n = set.wa || set.phone; return c && set.numInComment !== false && n && !c.includes(n) ? c + ' WhatsApp/Call: ' + n : c; };
+  function queue(l, force) {
+    if (!set.aiOn || (aiStopped && !force)) return;
+    if (l.ai && !force && l.ai.state !== 'error') return;
+    if (force) aiStopped = '';
+    l.ai = { state: 'wait' }; l.editC = null;
+    if (!q.includes(l)) q.push(l);
+    pump();
+  }
+  function pump() {
+    if (running || !q.length) return;
+    const l = q.shift(); running = true; l.ai = { state: 'busy' }; render();
+    try {
+      chrome.runtime.sendMessage({ type: 'ai', post: { text: l.text, author: l.author, group: l.group } }, res => {
+        running = false;
+        if (chrome.runtime.lastError || !res) l.ai = { state: 'error', msg: 'Extension was reloaded. Refresh this page.' };
+        else if (res.ok) l.ai = Object.assign({ state: res.data.is_client ? 'done' : 'notclient' }, res.data);
+        else {
+          l.ai = { state: 'error', msg: res.error };
+          if (/api key|too many|credit|billing/i.test(res.error)) { aiStopped = res.error; q.forEach(x => (x.ai = null)); q.length = 0; }
+        }
+        render(); setTimeout(pump, 600);
+      });
+    } catch (e) { running = false; l.ai = { state: 'error', msg: 'Extension was reloaded. Refresh this page.' }; render(); }
+  }
 
   const onGroup = () => location.pathname.startsWith('/groups/');
   const groupName = () => document.title.replace(/^\(\d+\)\s*/, '').replace(/\s*\|\s*Facebook\s*$/i, '').trim();
@@ -25,7 +56,7 @@
     const tog = el('button', 'lh-btn lh-ghost', 'Hide');
     tog.addEventListener('click', () => { open = !open; panel.classList.toggle('lh-min', !open); tog.textContent = open ? 'Hide' : 'Show'; });
     head.append(title, countEl, tog);
-    const hint = el('p', 'lh-hint', 'Scroll the group. Client posts show up here. Click "See more" on long posts for a better reply.');
+    const hint = el('p', 'lh-hint', 'Scroll the group. AI reads each post, keeps only clients and writes the reply. You copy and post it.');
     list = el('div', 'lh-list');
     const foot = el('div', 'lh-foot');
     const all = el('button', 'lh-btn', 'Copy all for Claude');
@@ -101,27 +132,45 @@
       const prev = found.get(key);
       if (prev && prev.text.length >= text.length) { prev.node = a; return; }
       const r = LH.analyse(text);
-      if (r.lvl === 'cold') { found.delete(key); return; }
-      found.set(key, { key, text, link: link.split('&__cft__')[0], author, group: groupName(), r, node: a });
+      const aiMaybe = set.aiOn && !r.ng.length && (r.it.length || r.svc); // let AI judge borderline posts
+      if (r.lvl === 'cold' && !aiMaybe) { found.delete(key); return; }
+      const lead = { key, text, link: link.split('&__cft__')[0], author, group: groupName(), r, node: a };
+      found.set(key, lead);
+      if (set.aiOn && set.autoAi) queue(lead);
       changed = true;
     });
     if (changed) render();
   }
 
-  const visible = () => [...found.values()].filter(l => !done.has(l.key) && (l.r.lvl === 'hot' || set.showWarm)).sort((x, y) => y.r.sc - x.r.sc);
+  const score = l => (l.ai && l.ai.state === 'done' ? l.ai.score : l.r.sc);
+  const visible = () => [...found.values()].filter(l => !done.has(l.key) && !(l.ai && l.ai.state === 'notclient') && (l.r.lvl === 'hot' || set.showWarm || (l.ai && l.ai.state === 'done'))).sort((x, y) => score(y) - score(x));
 
+  let pending = false;
   function render() {
     if (!panel) return;
+    if (panel.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') { pending = true; return; }
+    pending = false;
     const items = visible();
-    countEl.textContent = items.filter(l => l.r.lvl === 'hot').length + ' hot · ' + items.filter(l => l.r.lvl === 'warm').length + ' warm';
-    list.textContent = '';
+    const rej = [...found.values()].filter(l => l.ai && l.ai.state === 'notclient').length;
+    countEl.textContent = items.length + ' leads' + (set.aiOn ? ' · AI on' + (rej ? ' · ' + rej + ' skipped' : '') : ' · AI off');
+    if (aiStopped) { const w = el('p', 'lh-warn', 'AI stopped: ' + aiStopped); list.textContent = ''; list.append(w); } else list.textContent = '';
     if (!items.length) { list.append(el('p', 'lh-empty', 'No client posts yet. Keep scrolling.')); return; }
     items.forEach(l => {
       const d = LH.drafts(l.r, l.text, l.author, l.group, set);
+      const A = l.ai || {};
+      if (A.state === 'done') { d.comment = withNum(A.comment) || d.comment; d.dm = A.dm || d.dm; }
       const card = el('div', 'lh-card lh-' + l.r.lvl);
       const top = el('div', 'lh-top');
-      top.append(el('span', 'lh-pill', (l.r.lvl === 'hot' ? 'Hot ' : 'Warm ') + l.r.sc + '/10'), el('span', 'lh-who', l.author || 'Unknown poster'));
-      const svc = el('div', 'lh-svc', l.r.svc ? l.r.svc.label : 'No clear service');
+      const sc = score(l), hot = A.state === 'done' ? sc >= 6 : l.r.lvl === 'hot';
+      card.className = 'lh-card ' + (hot ? 'lh-hot' : 'lh-warm');
+      top.append(el('span', 'lh-pill', (A.state === 'done' ? 'AI ' : '') + (hot ? 'Hot ' : 'Warm ') + sc + '/10'), el('span', 'lh-who', l.author || 'Unknown poster'));
+      const svc = el('div', 'lh-svc', A.state === 'done' && A.service ? A.service : l.r.svc ? l.r.svc.label : 'No clear service');
+      const st = el('div', 'lh-ai');
+      if (A.state === 'done') st.textContent = 'Need: ' + A.need;
+      else if (A.state === 'busy') st.textContent = 'AI is reading this post…';
+      else if (A.state === 'wait') st.textContent = 'Waiting for AI…';
+      else if (A.state === 'error') st.textContent = 'AI error: ' + A.msg;
+      else st.textContent = set.aiOn ? '' : 'Template reply. Add an API key in settings for AI replies.';
       const body = el('div', 'lh-text', l.text.length > 240 ? l.text.slice(0, 240) + '…' : l.text);
       const ct = LH.contacts(l.text);
       let ctRow = null;
@@ -132,7 +181,9 @@
         cb.addEventListener('click', () => copy(ct.join(', '), cb));
         ctRow.append(cb);
       }
-      const cm = el('textarea', 'lh-ta'); cm.value = d.comment; cm.rows = 4;
+      const cm = el('textarea', 'lh-ta'); cm.value = l.editC != null ? l.editC : d.comment; cm.rows = 5;
+      cm.addEventListener('input', () => { l.editC = cm.value; });
+      cm.addEventListener('blur', () => { if (pending) setTimeout(render, 50); });
       const row = el('div', 'lh-row');
       const b1 = el('button', 'lh-btn', 'Copy comment');
       b1.addEventListener('click', () => copy(cm.value, b1));
@@ -146,7 +197,12 @@
       const b4 = el('button', 'lh-btn lh-ghost', 'Done');
       b4.addEventListener('click', () => { done.add(l.key); chrome.storage.local.set({ done: [...done].slice(-2000) }); render(); });
       row.append(b1, b2, b3, b4);
-      card.append(top, svc, body); if (ctRow) card.append(ctRow); card.append(cm, row);
+      if (set.aiOn && A.state !== 'busy' && A.state !== 'wait') {
+        const b5 = el('button', 'lh-btn lh-red', A.state === 'done' ? 'Rewrite with AI' : 'Write with AI');
+        b5.addEventListener('click', () => queue(l, true));
+        row.append(b5);
+      }
+      card.append(top, svc, st, body); if (ctRow) card.append(ctRow); card.append(cm, row);
       list.append(card);
     });
   }

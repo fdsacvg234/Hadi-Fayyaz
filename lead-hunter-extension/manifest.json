@@ -1,19 +1,35 @@
 {
   "manifest_version": 3,
   "name": "Lead Hunter for Facebook Groups",
-  "version": "1.1.0",
-  "description": "Reads the group posts you scroll past, finds people looking to hire, and drafts a reply you can copy and paste.",
-  "permissions": ["storage"],
+  "version": "2.0.0",
+  "description": "Reads the group posts you scroll past, uses Claude AI to find people looking to hire, and writes a reply you can copy and paste.",
+  "permissions": [
+    "storage"
+  ],
   "action": {
     "default_title": "Lead Hunter settings",
     "default_popup": "popup.html"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
-      "js": ["rules.js", "content.js"],
-      "css": ["panel.css"],
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://web.facebook.com/*"
+      ],
+      "js": [
+        "rules.js",
+        "content.js"
+      ],
+      "css": [
+        "panel.css"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "host_permissions": [
+    "https://api.anthropic.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
 }
