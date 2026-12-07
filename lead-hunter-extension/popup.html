@@ -4,14 +4,12 @@
 <meta charset="utf-8">
 <title>Lead Hunter settings</title>
 <style>
-body{width:310px;margin:0;padding:14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#0d0f10}
+body{width:300px;margin:0;padding:14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color:#0d0f10}
 h1{font-size:17px;margin:0 0 4px}
-h2{font-size:14px;margin:16px 0 0;padding-top:12px;border-top:1px solid #e3e7ea}
 p{margin:0 0 10px;color:#4d575f;font-size:12px}
 label{display:block;font-size:12px;color:#4d575f;margin:8px 0 2px}
-input[type=text],input[type=password],select{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #b9c2c9;border-radius:6px;font:inherit}
+input[type=text]{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid #b9c2c9;border-radius:6px;font:inherit}
 .chk{display:flex;gap:8px;align-items:center;margin-top:10px;color:#0d0f10;font-size:13px}
-a{color:#e8251a}
 button{margin-top:12px;width:100%;min-height:36px;border:0;border-radius:6px;background:#e8251a;color:#fff;font:600 14px system-ui;cursor:pointer}
 #ok{display:block;text-align:center;font-size:12px;margin-top:6px;color:#0d0f10}
 </style>
@@ -27,17 +25,6 @@ button{margin-top:12px;width:100%;min-height:36px;border:0;border-radius:6px;bac
 <label for="wa">WhatsApp (optional)</label><input type="text" id="wa">
 <label class="chk"><input type="checkbox" id="numInComment"> Add my number to the public comment</label>
 <label class="chk"><input type="checkbox" id="showWarm"> Show warm leads too</label>
-
-<h2>Claude AI</h2>
-<p>Get an API key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. It stays in this browser only.</p>
-<label for="apiKey">API key</label><input type="password" id="apiKey" placeholder="sk-ant-...">
-<label for="model">AI model</label>
-<select id="model">
-  <option value="claude-haiku-5-5">Claude Haiku 5.5 (fast, cheapest)</option>
-  <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (better replies)</option>
-</select>
-<label class="chk"><input type="checkbox" id="autoAi"> AI checks every new post automatically</label>
-
 <button id="save">Save</button>
 <span id="ok" aria-live="polite"></span>
 <script src="popup.js"></script>
